@@ -15,3 +15,8 @@
 
 # 에셋은 당분간 GitHub에 올리지 않는다
 /assets/
+
+# 지도 데이터(약 9.7GB). tools/fetch_map.ps1로 받는다
+/mapdata/*
+!/mapdata/.gdignore
+!/mapdata/us_region.geojson

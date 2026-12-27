@@ -4,6 +4,9 @@
 #include "corpse/corpse_system.hpp"
 #include "ruin/ruin_system.hpp"
 #include "unit_lod_system.hpp"
+#include "world/force_field.hpp"
+#include "world/prop_field.hpp"
+#include "world/world_map.hpp"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/godot.hpp>
@@ -21,6 +24,9 @@ void initializeZunionModule(godot::ModuleInitializationLevel level)
     GDREGISTER_CLASS(MapGenerator);
     GDREGISTER_CLASS(RuinSystem);
     GDREGISTER_CLASS(CorpseSystem);
+    GDREGISTER_CLASS(WorldMap);
+    GDREGISTER_CLASS(ForceField);
+    GDREGISTER_CLASS(PropField);
 }
 
 void uninitializeZunionModule(godot::ModuleInitializationLevel)

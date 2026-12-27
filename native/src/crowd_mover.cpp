@@ -34,34 +34,13 @@ void CrowdMover::addUnits(CrowdData& crowd, GroupData& groups, int kind, int gro
     const std::size_t first = crowd.x.size();
     for (int i = 0; i < count; ++i)
     {
-        crowd.x.push_back(centerX);
-        crowd.z.push_back(centerZ);
         // 흩어진 무리는 방향도 제각각이고, 대열은 도시 쪽(+X)을 본다.
         float heading = 1.5707963f;
         if (groups.scatter[group] != 0)
         {
             heading = hashUnit(group, static_cast<int>(first) + i) * 6.2831853f;
         }
-        crowd.heading.push_back(heading);
-        crowd.offsetX.push_back(0.0f);
-        crowd.offsetZ.push_back(0.0f);
-        crowd.kind.push_back(static_cast<std::uint8_t>(kind));
-        crowd.group.push_back(group);
-        crowd.moveX.push_back(0.0f);
-        crowd.moveZ.push_back(0.0f);
-        crowd.moveSpeed.push_back(0.0f);
-        crowd.pace.push_back(0.0f);
-        crowd.animPose.push_back(0);
-        crowd.animPhase.push_back(0.0f);
-        crowd.path.emplace_back();
-        crowd.pathStep.push_back(0);
-        crowd.pathGoalX.push_back(centerX);
-        crowd.pathGoalZ.push_back(centerZ);
-        crowd.stall.push_back(0.0f);
-        crowd.altitude.push_back(0.0f);
-        crowd.unsettled.push_back(WAKE_TIME); // 겹쳐 태어난 유닛이 떨어질 때까지 깨워 둔다
-        agents.push(crowd.agent, kind, crowd.nextUid);
-        ++crowd.nextUid;
+        pushUnit(crowd, kind, group, centerX, centerZ, heading);
     }
 
     arrange(crowd, groups, group);
@@ -72,6 +51,40 @@ void CrowdMover::addUnits(CrowdData& crowd, GroupData& groups, int kind, int gro
         crowd.x[i] = centerX + crowd.offsetX[i];
         crowd.z[i] = centerZ + crowd.offsetZ[i];
     }
+}
+
+void CrowdMover::addSingle(CrowdData& crowd, GroupData& groups, int kind, int group, float x, float z, float heading,
+    float speed)
+{
+    setFormation(groups, group, speed, 0.0f, false);
+    setTarget(groups, group, x, z);
+    pushUnit(crowd, kind, group, x, z, heading);
+}
+
+void CrowdMover::pushUnit(CrowdData& crowd, int kind, int group, float x, float z, float heading)
+{
+    crowd.x.push_back(x);
+    crowd.z.push_back(z);
+    crowd.heading.push_back(heading);
+    crowd.offsetX.push_back(0.0f);
+    crowd.offsetZ.push_back(0.0f);
+    crowd.kind.push_back(static_cast<std::uint8_t>(kind));
+    crowd.group.push_back(group);
+    crowd.moveX.push_back(0.0f);
+    crowd.moveZ.push_back(0.0f);
+    crowd.moveSpeed.push_back(0.0f);
+    crowd.pace.push_back(0.0f);
+    crowd.animPose.push_back(0);
+    crowd.animPhase.push_back(0.0f);
+    crowd.path.emplace_back();
+    crowd.pathStep.push_back(0);
+    crowd.pathGoalX.push_back(x);
+    crowd.pathGoalZ.push_back(z);
+    crowd.stall.push_back(0.0f);
+    crowd.altitude.push_back(0.0f);
+    crowd.unsettled.push_back(WAKE_TIME); // 겹쳐 태어난 유닛이 떨어질 때까지 깨워 둔다
+    agents.push(crowd.agent, kind, crowd.nextUid);
+    ++crowd.nextUid;
 }
 
 int CrowdMover::removeUnits(CrowdData& crowd, GroupData& groups, int group, int count)

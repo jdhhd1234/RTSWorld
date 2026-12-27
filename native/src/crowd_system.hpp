@@ -26,6 +26,11 @@ public:
     void configureLods(const godot::PackedFloat32Array& minPixels, const godot::PackedInt32Array& capacities);
     void setFormation(int group, float speed, float spacing, bool scatter);
     void addUnits(int kind, int group, const godot::Vector3& center, int count);
+    // 유닛마다 무리가 하나씩인 군중. 무리 번호는 0부터 넣은 순서이고, 빈 군중에만 부른다.
+    // values는 유닛마다 SINGLE_FIELDS개(x, z, 방향, hp, 걷는 속도). hp가 0 이하면 종류의 기본값이다.
+    void addSingles(const godot::PackedByteArray& kinds, const godot::PackedFloat32Array& values);
+    // 살아 있는 유닛마다 STATE_FIELDS개(무리, x, z, 방향, hp)
+    godot::PackedFloat32Array getUnitStates() const;
     int removeUnits(int group, int count);
     // 무리의 보통 좀비 count마리를 특수 좀비(kind)로 바꾸고 바꾼 수를 돌려준다.
     int mutateUnits(int group, int kind, int count);
@@ -105,7 +110,8 @@ public:
 
     // table: 동작 자리(POSE_*)마다 시작 프레임, 프레임 수, 기준 속도, 반복 여부.
     void setUnitClips(int kind, const godot::PackedFloat32Array& table);
-    void updateRender(godot::Camera3D* camera, float viewportHeight, float delta);
+    // origin은 전장 좌표의 원점이 있는 Godot 좌표다.
+    void updateRender(godot::Camera3D* camera, float viewportHeight, float delta, const godot::Vector3& origin);
     godot::PackedFloat32Array getBuffer(int kind, int lod) const;
     int getVisibleCount(int kind, int lod) const;
     int getCapacity(int kind, int lod) const;

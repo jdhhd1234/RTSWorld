@@ -9,6 +9,8 @@
 constexpr float UNIT_HEIGHT = 1.8f;
 
 constexpr float MAX_MOVE_STEP = 1.0f / 30.0f;
+constexpr int SINGLE_FIELDS = 5;
+constexpr int STATE_FIELDS = 5;
 
 void CrowdSystem::configureLods(const godot::PackedFloat32Array& minPixels, const godot::PackedInt32Array& capacities)
 {
@@ -31,6 +33,39 @@ void CrowdSystem::addUnits(int kind, int group, const godot::Vector3& center, in
 {
     ERR_FAIL_COND(group < 0 || kind < 0 || kind >= UNIT_KIND_COUNT);
     mover.addUnits(crowd, groups, kind, group, center.x, center.z, count);
+}
+
+void CrowdSystem::addSingles(const godot::PackedByteArray& kinds, const godot::PackedFloat32Array& values)
+{
+    ERR_FAIL_COND(!crowd.x.empty() || values.size() != kinds.size() * SINGLE_FIELDS);
+    for (std::int64_t i = 0; i < kinds.size(); ++i)
+    {
+        ERR_FAIL_COND(kinds[i] >= UNIT_KIND_COUNT);
+        const std::int64_t first = i * SINGLE_FIELDS;
+        mover.addSingle(crowd, groups, kinds[i], static_cast<int>(i), values[first], values[first + 1],
+            values[first + 2], values[first + 4]);
+        if (values[first + 3] > 0.0f)
+        {
+            crowd.agent.hp.back() = values[first + 3];
+        }
+    }
+}
+
+godot::PackedFloat32Array CrowdSystem::getUnitStates() const
+{
+    godot::PackedFloat32Array states;
+    states.resize(static_cast<std::int64_t>(crowd.x.size()) * STATE_FIELDS);
+    float* out = states.ptrw();
+    for (std::size_t i = 0; i < crowd.x.size(); ++i)
+    {
+        out[0] = static_cast<float>(crowd.group[i]);
+        out[1] = crowd.x[i];
+        out[2] = crowd.z[i];
+        out[3] = crowd.heading[i];
+        out[4] = crowd.agent.hp[i];
+        out += STATE_FIELDS;
+    }
+    return states;
 }
 
 int CrowdSystem::removeUnits(int group, int count)
@@ -407,7 +442,8 @@ void CrowdSystem::setUnitClips(int kind, const godot::PackedFloat32Array& table)
     animator.setClips(kind, table);
 }
 
-void CrowdSystem::updateRender(godot::Camera3D* camera, float viewportHeight, float delta)
+void CrowdSystem::updateRender(godot::Camera3D* camera, float viewportHeight, float delta,
+    const godot::Vector3& origin)
 {
     ERR_FAIL_NULL(camera);
     const double started = profiler.start();
@@ -415,7 +451,7 @@ void CrowdSystem::updateRender(godot::Camera3D* camera, float viewportHeight, fl
     culler.computeScreenPixels(
         crowd,
         camera->get_camera_projection(),
-        camera->get_global_transform().affine_inverse(),
+        camera->get_global_transform().affine_inverse() * godot::Transform3D(godot::Basis(), origin),
         viewportHeight,
         UNIT_HEIGHT,
         lodData.screenPixels);
@@ -465,6 +501,8 @@ void CrowdSystem::_bind_methods()
     ClassDB::bind_method(D_METHOD("configure_lods", "min_pixels", "capacities"), &CrowdSystem::configureLods);
     ClassDB::bind_method(D_METHOD("set_formation", "group", "speed", "spacing", "scatter"), &CrowdSystem::setFormation);
     ClassDB::bind_method(D_METHOD("add_units", "kind", "group", "center", "count"), &CrowdSystem::addUnits);
+    ClassDB::bind_method(D_METHOD("add_singles", "kinds", "values"), &CrowdSystem::addSingles);
+    ClassDB::bind_method(D_METHOD("get_unit_states"), &CrowdSystem::getUnitStates);
     ClassDB::bind_method(D_METHOD("remove_units", "group", "count"), &CrowdSystem::removeUnits);
     ClassDB::bind_method(D_METHOD("mutate_units", "group", "kind", "count"), &CrowdSystem::mutateUnits);
     ClassDB::bind_method(D_METHOD("is_zombie_kind", "kind"), &CrowdSystem::isZombieKind);
@@ -513,7 +551,8 @@ void CrowdSystem::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_vision"), &CrowdSystem::getVision);
     ClassDB::bind_method(D_METHOD("get_zombie_density"), &CrowdSystem::getZombieDensity);
     ClassDB::bind_method(D_METHOD("set_unit_clips", "kind", "table"), &CrowdSystem::setUnitClips);
-    ClassDB::bind_method(D_METHOD("update_render", "camera", "viewport_height", "delta"), &CrowdSystem::updateRender);
+    ClassDB::bind_method(D_METHOD("update_render", "camera", "viewport_height", "delta", "origin"),
+        &CrowdSystem::updateRender, DEFVAL(godot::Vector3()));
     ClassDB::bind_method(D_METHOD("get_buffer", "kind", "lod"), &CrowdSystem::getBuffer);
     ClassDB::bind_method(D_METHOD("get_visible_count", "kind", "lod"), &CrowdSystem::getVisibleCount);
     ClassDB::bind_method(D_METHOD("get_capacity", "kind", "lod"), &CrowdSystem::getCapacity);

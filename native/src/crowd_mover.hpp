@@ -12,6 +12,8 @@ class CrowdMover
 {
 public:
     void addUnits(CrowdData& crowd, GroupData& groups, int kind, int group, float centerX, float centerZ, int count);
+    // 혼자서 한 무리인 유닛. 정해진 자리와 방향으로 나타나고 speed로 걷는다.
+    void addSingle(CrowdData& crowd, GroupData& groups, int kind, int group, float x, float z, float heading, float speed);
     int removeUnits(CrowdData& crowd, GroupData& groups, int group, int count);
     // 무리의 보통 좀비 count마리를 특수 좀비로 바꾼다. 무리 크기는 그대로다.
     int mutate(CrowdData& crowd, int group, int kind, int count);
@@ -33,6 +35,7 @@ public:
 
 private:
     void ensureGroup(GroupData& groups, int group);
+    void pushUnit(CrowdData& crowd, int kind, int group, float x, float z, float heading);
     void arrange(CrowdData& crowd, const GroupData& groups, int group);
     void eraseAt(CrowdData& crowd, std::size_t index);
     // 땅의 장애물과 길을 무시하고 지붕 위로 날아간다.
