@@ -1,0 +1,17 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# 빌드 결과물
+/bin/*
+!/bin/*.gdextension
+!/bin/*.uid
+/native/godot-cpp/
+*.obj
+.sconsign.dblite
+
+# clangd용 컴파일 DB (build.ps1이 만든다)
+/native/compile_commands.json
+
+# 에셋은 당분간 GitHub에 올리지 않는다
+/assets/

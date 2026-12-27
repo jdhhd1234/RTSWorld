@@ -1,0 +1,18 @@
+#!/usr/bin/env python
+from SCons.Script import ARGUMENTS, Default, Glob, SConscript
+
+# 웹은 COOP/COEP 헤더 없이 배포할 수 있도록 스레드 없이 빌드한다.
+if ARGUMENTS.get("platform") == "web":
+    ARGUMENTS["threads"] = "no"
+
+env = SConscript("godot-cpp/SConstruct", {"api_version": "4.7"})
+env.Append(CPPPATH=["src"])
+if env.get("is_msvc", False):
+    env.Append(CCFLAGS=["/utf-8"])
+
+library = env.SharedLibrary(
+    "../bin/libzunion{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
+    # 게임 AI(병사와 좀비의 판단, 주변 파악)는 src/ai에, 맵 생성은 src/map에 둔다.
+    source=Glob("src/*.cpp") + Glob("src/ruin/*.cpp") + Glob("src/corpse/*.cpp") + Glob("src/ai/*.cpp") + Glob("src/map/*.cpp"),
+)
+Default(library)
