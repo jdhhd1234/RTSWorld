@@ -1,167 +1,263 @@
+using System;
 using Godot;
 
 namespace RTSWorld.View
 {
-    // 포탄과 부머의 폭발, 포구 화염, 무너지는 건물의 먼지. 한 번 터지고 스스로 사라지는 입자로 그린다.
+    // 포탄과 부머의 폭발, 포구 화염, 불타는 차량. 불과 연기는 플립북, 튀는 덩어리는 입자로 그린다.
     public sealed partial class BlastView : Node3D
     {
-        private const float LightTime = 0.18f;
-        private const float LightEnergy = 6.0f;
+        private const float LightTime = 0.25f;
+        private const float LightEnergy = 11.0f;
         private const float BurnTime = 25.0f;
+        private const float FlameRate = 24.0f;
 
-        private static readonly Color FireColor = new Color(1.0f, 0.45f, 0.08f);
-        private static readonly Color CoreColor = new Color(1.0f, 0.92f, 0.6f);
-        private static readonly Color SmokeColor = new Color(0.6f, 0.57f, 0.52f, 0.55f);
-        private static readonly Color DustColor = new Color(0.62f, 0.54f, 0.42f, 0.7f);
+        // 원본 연기는 어두운 회색이라 1보다 큰 값을 곱해 색을 낸다.
+        private static readonly Color DirtSmoke = new Color(2.6f, 2.1f, 1.5f, 0.85f);
+        private static readonly Color GraySmoke = new Color(2.2f, 2.1f, 2.0f, 0.55f);
+        private static readonly Color BlackSmoke = new Color(0.3f, 0.28f, 0.27f, 0.8f);
         private static readonly Color DirtColor = new Color(0.24f, 0.19f, 0.14f);
-        private static readonly Color BlackSmoke = new Color(0.13f, 0.12f, 0.115f, 0.6f);
         private static readonly Color GoreColor = new Color(0.5f, 0.05f, 0.03f);
+        private static readonly Color FireLight = new Color(1.0f, 0.45f, 0.08f);
 
-        private GradientTexture2D softDisc;
+        private static readonly VfxSheet[] ShellSheets = { VfxSheet.ExplosionDark, VfxSheet.ExplosionMixed, VfxSheet.ExplosionBig };
+        private static readonly VfxSheet[] CoreSheets = { VfxSheet.FireBallHot, VfxSheet.FireBallRound };
+        private static readonly VfxSheet[] SmallFlames = { VfxSheet.CampFlame, VfxSheet.CampFlameMini, VfxSheet.CampFlameLow, VfxSheet.FlameSmall };
+        private static readonly VfxSheet[] Wisps = { VfxSheet.WispA, VfxSheet.WispB, VfxSheet.WispC };
 
-        public void Setup()
+        private readonly Random random = new Random(5);
+        private VfxPlayer player;
+
+        public void Setup(VfxPlayer vfx)
         {
-            softDisc = EffectMaterials.CreateSoftDisc();
+            player = vfx;
+        }
+
+        public void Shift(Vector3 offset)
+        {
+            foreach (Node child in GetChildren())
+            {
+                ((Node3D)child).Position += offset;
+            }
         }
 
         public void Muzzle(Vector3 at, Vector3 direction)
         {
-            CpuParticles3D smoke = AddPuff(at, SmokeColor, 18, 1.4f, 1.8f, 0);
-            Aim(smoke, direction, 22.0f, 2.0f, 9.0f);
-            CpuParticles3D fire = AddPuff(at, FireColor, 18, 0.2f, 1.5f, 2);
-            Aim(fire, direction, 12.0f, 6.0f, 24.0f);
+            VfxPuff fire = CreateOnce(VfxSheet.FireBallThin, at + direction * 1.5f, 0.22f, 2.0f, 6.0f);
+            fire.Velocity = direction * 14.0f;
+            fire.Heat = 2.0f;
+            player.Add(fire);
+            for (int i = 0; i < 4; i++)
+            {
+                VfxPuff smoke = CreateSmoke(Wisps[i % Wisps.Length], at, GraySmoke, 1.6f + 0.3f * i, 1.5f, 5.0f);
+                smoke.Velocity = direction * (4.0f + 5.0f * i);
+                player.Add(smoke);
+            }
             AddFlash(at + direction, 14.0f);
         }
 
         public void Explode(Vector3 at)
         {
-            Vector3 center = at + Vector3.Up * 0.6f;
-            AddFireball(center, 0.9f);
-            Aim(AddPuff(center, SmokeColor, 30, 2.8f, 4.2f, 0), Vector3.Up, 55.0f, 2.0f, 8.0f);
-            Aim(AddChunks(center, DirtColor, 24, 0.22f), Vector3.Up, 50.0f, 8.0f, 18.0f);
+            Vector3 center = at + Vector3.Up * 1.5f;
+            AddFireball(Pick(ShellSheets), Pick(CoreSheets), center, 13.0f, 1.5f);
+            AddDustRing(at, 6, 3.0f, 7.5f);
+            AddLingering(center, 3, 9.0f);
+            for (int i = 0; i < 2; i++)
+            {
+                AddFlame(Pick(SmallFlames), at + Scatter(2.5f), 2.4f, 5.0f);
+            }
+            AddChunks(center, DirtColor, 24, 0.16f, 50.0f, 18.0f);
             AddFlash(center + Vector3.Up, 26.0f);
         }
 
         public void ExplodeBoomer(Vector3 at)
         {
-            Vector3 center = at + Vector3.Up * 1.2f;
-            AddFireball(center, 1.8f);
-            Aim(AddChunks(center, GoreColor, 46, 0.3f), Vector3.Up, 75.0f, 8.0f, 22.0f);
-            Aim(AddPuff(center, BlackSmoke, 40, 4.0f, 7.0f, 0), Vector3.Up, 45.0f, 3.0f, 12.0f);
+            Vector3 center = at + Vector3.Up * 2.0f;
+            AddFireball(VfxSheet.ExplosionBright, VfxSheet.FireBallHollow, center, 20.0f, 1.7f);
+            VfxPuff soot = CreateOnce(VfxSheet.BurstBlack, center + Vector3.Up * 2.0f, 2.8f, 12.0f, 20.0f);
+            soot.Age = -0.15f;
+            soot.Velocity = Vector3.Up * 2.0f;
+            player.Add(soot);
+            AddDustRing(at, 8, 4.5f, 10.0f);
+            AddLingering(center, 4, 13.0f);
+            AddChunks(center, GoreColor, 46, 0.24f, 75.0f, 22.0f);
             AddFlash(center + Vector3.Up * 2.0f, 55.0f);
         }
 
         // 차량이 부서질 때. 한동안 불과 검은 연기가 난다.
         public void ExplodeVehicle(Vector3 at)
         {
-            ExplodeBoomer(at);
-            Burn(AddPuff(at + Vector3.Up, FireColor, 12, 0.7f, 1.8f, 2), 20.0f, 3.5f);
-            Burn(AddPuff(at + Vector3.Up * 2.0f, BlackSmoke, 16, 4.0f, 3.6f, 0), 12.0f, 4.5f);
+            Vector3 center = at + Vector3.Up * 2.0f;
+            AddFireball(VfxSheet.ExplosionBigHd, VfxSheet.FireBallRound, center, 22.0f, 2.0f);
+            AddDustRing(at, 8, 4.5f, 10.0f);
+            AddChunks(center, DirtColor, 40, 0.24f, 70.0f, 22.0f);
+            AddFlash(center + Vector3.Up * 2.0f, 55.0f);
+            AddFlame(VfxSheet.FlameTall, at + Vector3.Up * 0.8f, 9.0f, BurnTime);
+            AddFlame(VfxSheet.FlameWild, at + new Vector3(1.2f, 0.6f, 0.6f), 6.5f, BurnTime * 0.9f);
+            AddFlame(VfxSheet.FlameSmall, at + new Vector3(-1.2f, 0.6f, 0.9f), 5.5f, BurnTime * 0.8f);
+            AddSmokeColumn(at + Vector3.Up * 5.0f, BlackSmoke, 3.0f, 11.0f, BurnTime);
+            AddGlow(at + Vector3.Up * 2.5f, 16.0f, BurnTime);
         }
 
-        // height는 무너지는 건물의 높이다.
-        public void Dust(Vector3 at, float height)
+        // 불길 하나. 같은 자리에서 seconds초 동안 탄다.
+        public void AddFlame(VfxSheet sheet, Vector3 at, float size, float seconds)
         {
-            float size = Mathf.Clamp(height * 0.55f, 5.0f, 18.0f);
-            CpuParticles3D cloud = AddPuff(at, DustColor, 16, 5.5f, size, 0);
-            Aim(cloud, Vector3.Up, 80.0f, 2.0f, 4.0f + height * 0.18f);
-            cloud.Explosiveness = 0.35f;
+            VfxPuff flame = CreateOnce(sheet, at, seconds, size, size * 0.8f);
+            flame.FrameRate = FlameRate;
+            flame.FirstFrame = random.Next(60);
+            flame.Heat = 1.2f;
+            flame.FadeIn = 0.4f;
+            flame.FadeOut = seconds * 0.3f;
+            player.Add(flame);
         }
 
-        private void AddFireball(Vector3 center, float size)
+        // 바람을 타고 오르며 퍼지는 연기 기둥
+        public void AddSmokeColumn(Vector3 at, Color color, float startSize, float endSize, float seconds)
         {
-            Aim(AddPuff(center, FireColor, 40, 0.6f, 4.0f * size, 2), Vector3.Up, 85.0f, 5.0f * size, 14.0f * size);
-            Aim(AddPuff(center, CoreColor, 16, 0.3f, 3.4f * size, 3), Vector3.Up, 85.0f, 2.0f * size, 8.0f * size);
+            VfxPuff smoke = CreateSmoke(VfxSheet.CloudSoft, at, color, 5.5f, startSize, endSize);
+            smoke.Velocity = new Vector3(1.2f, 3.2f, -0.5f);
+            smoke.Drag = 0.1f;
+            VfxEmitter emitter = new VfxEmitter();
+            emitter.Puff = smoke;
+            emitter.Interval = 0.35f;
+            emitter.TimeLeft = seconds;
+            emitter.Jitter = startSize * 0.25f;
+            player.AddEmitter(emitter);
         }
 
-        private void Burn(CpuParticles3D flame, float spread, float speed)
+        private void AddFireball(VfxSheet blast, VfxSheet core, Vector3 center, float size, float life)
         {
-            Aim(flame, Vector3.Up, spread, speed * 0.5f, speed);
-            flame.OneShot = false;
-            flame.Explosiveness = 0.0f;
-            Tween tween = flame.CreateTween();
-            tween.TweenInterval(BurnTime);
-            tween.TweenProperty(flame, "emitting", false, 0.0);
-            tween.TweenInterval(flame.Lifetime);
-            tween.TweenCallback(Callable.From(flame.QueueFree));
+            VfxPuff fire = CreateOnce(blast, center, life, size * 0.75f, size);
+            fire.Velocity = Vector3.Up * 2.5f;
+            fire.Heat = 1.5f;
+            player.Add(fire);
+            VfxPuff flash = CreateOnce(core, center, 0.28f, size * 0.35f, size * 0.7f);
+            flash.Heat = 2.0f;
+            flash.FadeOut = 0.2f;
+            player.Add(flash);
         }
 
-        private void Aim(CpuParticles3D particles, Vector3 direction, float spread, float slow, float fast)
+        // 땅을 따라 사방으로 밀려나는 흙먼지
+        private void AddDustRing(Vector3 at, int count, float startSize, float endSize)
         {
-            particles.Direction = direction;
-            particles.Spread = spread;
-            particles.InitialVelocityMin = slow;
-            particles.InitialVelocityMax = fast;
+            float turn = random.NextSingle();
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (i + turn) / count * MathF.Tau;
+                Vector3 outward = new Vector3(MathF.Cos(angle), 0.12f, MathF.Sin(angle));
+                VfxPuff dust = CreateOnce(VfxSheet.BurstDust, at + outward * startSize * 0.4f + Vector3.Up, 2.2f, startSize, endSize);
+                dust.Color = DirtSmoke;
+                dust.Velocity = outward * endSize * 1.2f;
+                dust.Drag = 2.5f;
+                player.Add(dust);
+            }
         }
 
-        private CpuParticles3D AddPuff(Vector3 at, Color color, int amount, float lifetime, float size, int priority)
+        private void AddLingering(Vector3 center, int count, float size)
         {
-            StandardMaterial3D material = EffectMaterials.Create(BaseMaterial3D.BlendModeEnum.Mix);
-            material.RenderPriority = priority; // 불꽃이 연기에 가려지지 않게 한다
-            material.AlbedoTexture = softDisc;
-            material.BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles;
-            material.BillboardKeepScale = true; // 끄면 아직 나오지 않은 입자가 검은 원으로 보인다
-            QuadMesh quad = new QuadMesh();
-            quad.Size = Vector2.One * size;
-            quad.Material = material;
-            CpuParticles3D particles = AddBurst(at, quad, amount, lifetime);
-            Gradient fade = new Gradient();
-            fade.SetColor(0, color);
-            fade.SetColor(1, new Color(color, 0.0f));
-            particles.ColorRamp = fade;
-            particles.Gravity = Vector3.Up * 0.6f;
-            particles.DampingMin = 2.0f;
-            particles.DampingMax = 5.0f;
-            Curve growth = new Curve();
-            growth.AddPoint(new Vector2(0.0f, 0.4f));
-            growth.AddPoint(new Vector2(1.0f, 1.0f));
-            particles.ScaleAmountCurve = growth;
-            return particles;
+            for (int i = 0; i < count; i++)
+            {
+                VfxPuff smoke = CreateSmoke(Wisps[i % Wisps.Length], center + Scatter(size * 0.25f), GraySmoke, 5.0f + i, size * 0.6f, size * 1.3f);
+                smoke.Age = -0.5f;
+                smoke.Velocity = new Vector3(0.8f, 1.2f, -0.4f);
+                smoke.FadeIn = 0.8f;
+                player.Add(smoke);
+            }
+        }
+
+        // 처음부터 끝까지 한 번 트는 그림
+        private VfxPuff CreateOnce(VfxSheet sheet, Vector3 at, float life, float startSize, float endSize)
+        {
+            VfxPuff puff = new VfxPuff();
+            puff.Sheet = sheet;
+            puff.Position = at;
+            puff.Life = life;
+            puff.StartSize = startSize;
+            puff.EndSize = endSize;
+            puff.Spin = random.NextSingle();
+            puff.Color = Colors.White;
+            return puff;
+        }
+
+        private VfxPuff CreateSmoke(VfxSheet sheet, Vector3 at, Color color, float life, float startSize, float endSize)
+        {
+            VfxPuff puff = CreateOnce(sheet, at, life, startSize, endSize);
+            puff.Color = color;
+            puff.FrameRate = 14.0f;
+            puff.FirstFrame = random.Next(64);
+            puff.Drag = 1.5f;
+            puff.FadeIn = 0.15f;
+            puff.FadeOut = life * 0.7f;
+            return puff;
+        }
+
+        private VfxSheet Pick(VfxSheet[] sheets)
+        {
+            return sheets[random.Next(sheets.Length)];
+        }
+
+        private Vector3 Scatter(float radius)
+        {
+            float angle = random.NextSingle() * MathF.Tau;
+            float reach = radius * MathF.Sqrt(random.NextSingle());
+            return new Vector3(MathF.Cos(angle) * reach, 0.0f, MathF.Sin(angle) * reach);
         }
 
         // 튀어 올랐다가 떨어지는 덩어리
-        private CpuParticles3D AddChunks(Vector3 at, Color color, int amount, float size)
+        private void AddChunks(Vector3 at, Color color, int amount, float size, float spread, float speed)
         {
             StandardMaterial3D material = new StandardMaterial3D();
             material.AlbedoColor = color;
             BoxMesh box = new BoxMesh();
             box.Size = Vector3.One * size;
             box.Material = material;
-            CpuParticles3D particles = AddBurst(at, box, amount, 1.6f + size * 0.7f);
-            particles.Gravity = Vector3.Down * 18.0f;
-            particles.ScaleAmountMin = 0.5f;
-            particles.ScaleAmountMax = 1.5f;
-            return particles;
-        }
-
-        private CpuParticles3D AddBurst(Vector3 at, Mesh mesh, int amount, float lifetime)
-        {
             CpuParticles3D particles = new CpuParticles3D();
-            particles.Mesh = mesh;
+            particles.Mesh = box;
             particles.Amount = amount;
-            particles.Lifetime = lifetime;
+            particles.Lifetime = 1.6f + size * 0.7f;
             particles.OneShot = true;
             particles.Explosiveness = 0.95f;
             particles.LocalCoords = true; // 카메라가 움직이면 전장 전체가 옮겨지므로 함께 따라가야 한다
             particles.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             particles.Position = at;
+            particles.Direction = Vector3.Up;
+            particles.Spread = spread;
+            particles.InitialVelocityMin = 8.0f;
+            particles.InitialVelocityMax = speed;
+            particles.Gravity = Vector3.Down * 18.0f;
+            particles.ScaleAmountMin = 0.5f;
+            particles.ScaleAmountMax = 1.5f;
             particles.Finished += particles.QueueFree;
             AddChild(particles);
             particles.Emitting = true;
-            return particles;
         }
 
         private void AddFlash(Vector3 at, float reach)
         {
-            OmniLight3D light = new OmniLight3D();
-            light.LightColor = FireColor;
-            light.LightEnergy = LightEnergy;
-            light.OmniRange = reach;
-            light.Position = at;
-            AddChild(light);
+            OmniLight3D light = CreateLight(at, reach, LightEnergy);
             Tween tween = light.CreateTween();
             tween.TweenProperty(light, "light_energy", 0.0f, LightTime);
             tween.TweenCallback(Callable.From(light.QueueFree));
+        }
+
+        // 불길이 땅과 벽을 비추는 빛
+        private void AddGlow(Vector3 at, float reach, float seconds)
+        {
+            OmniLight3D light = CreateLight(at, reach, LightEnergy * 0.4f);
+            Tween tween = light.CreateTween();
+            tween.TweenInterval(seconds * 0.7f);
+            tween.TweenProperty(light, "light_energy", 0.0f, seconds * 0.3f);
+            tween.TweenCallback(Callable.From(light.QueueFree));
+        }
+
+        private OmniLight3D CreateLight(Vector3 at, float reach, float energy)
+        {
+            OmniLight3D light = new OmniLight3D();
+            light.LightColor = FireLight;
+            light.LightEnergy = energy;
+            light.OmniRange = reach;
+            light.Position = at;
+            AddChild(light);
+            return light;
         }
     }
 }

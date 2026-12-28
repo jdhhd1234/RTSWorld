@@ -6,9 +6,9 @@
 #include <array>
 #include <cmath>
 
-constexpr float TREE_SPACING = 17.0f;     // 미터
-constexpr float SPARSE_TREE_SPACING = 18.5f; // 위성 식생 자료의 숲. 타일 전체가 숲이어도 MAX_TREES를 넘지 않는다
-constexpr std::size_t MAX_TREES = 14000;  // 타일 하나의 상한
+constexpr float TREE_SPACING = 12.0f;     // 미터
+constexpr float SPARSE_TREE_SPACING = 13.5f; // 위성 식생 자료의 숲. 타일 전체가 숲이어도 MAX_TREES를 넘지 않는다
+constexpr std::size_t MAX_TREES = 32000;  // 타일 하나의 상한
 constexpr float CASING_PIXELS = 0.8f;
 constexpr float CASING_METERS = 1.2f;
 constexpr float MAX_MITER = 2.0f;
@@ -131,7 +131,11 @@ TileContent TileMesher::build(const TileId& tile, const godot::PackedByteArray& 
         blockArea(blocked, {outline}, BLOCK_ALL);
     }
     removeBlockedTrees(content.trees, blocked);
-    if (!hasTrees)
+    if (hasTrees)
+    {
+        nature.plan(content, tile, tileMeters);
+    }
+    else
     {
         blocked.clear();
     }

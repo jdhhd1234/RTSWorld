@@ -5,7 +5,7 @@ using RTSWorld.Battle;
 
 namespace RTSWorld.View
 {
-    // 사격 기록을 총구 화염, 날아가는 탄, 맞은 곳의 피와 흙먼지로 그린다.
+    // 사격 기록을 총구 화염, 날아가는 탄, 맞은 곳의 피와 흙먼지(플립북)로 그린다.
     public sealed partial class GunfireView : Node3D
     {
         private const string FlashTexture = "res://assets/vfx/muzzle_flash_sheet.png";
@@ -24,16 +24,18 @@ namespace RTSWorld.View
         private static readonly Color FlashColor = new Color(1.0f, 0.72f, 0.32f);
         private static readonly Color TracerColor = new Color(1.0f, 0.66f, 0.2f, 0.9f);
         private static readonly Color BloodColor = new Color(0.5f, 0.04f, 0.02f, 0.9f);
-        private static readonly Color DustColor = new Color(0.66f, 0.6f, 0.5f, 0.7f);
+        private static readonly Color DustColor = new Color(3.0f, 2.6f, 2.0f, 1.0f); // 어두운 회색 그림에 곱한다
 
         private readonly List<ShotEffect> shots = new List<ShotEffect>();
         private readonly Random random = new Random(7);
         private EffectLayer flashes;
         private EffectLayer tracers;
         private EffectLayer impacts;
+        private VfxPlayer player;
 
-        public void Setup()
+        public void Setup(VfxPlayer vfx)
         {
+            player = vfx;
             StandardMaterial3D flash = EffectMaterials.Create(BaseMaterial3D.BlendModeEnum.Add);
             flash.BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles;
             flash.ParticlesAnimHFrames = 1;
@@ -89,6 +91,28 @@ namespace RTSWorld.View
             shot.FlashFrame = random.Next(FlashFrames);
             shot.Spin = (float)random.NextDouble() * MathF.Tau;
             shots.Add(shot);
+            if (!isHit)
+            {
+                AddDust(end, shot.TravelTime);
+            }
+        }
+
+        // 빗나간 탄이 땅에서 튀기는 흙먼지. delay초 뒤 탄이 닿을 때 나온다.
+        private void AddDust(Vector3 at, float delay)
+        {
+            VfxPuff dust = new VfxPuff();
+            dust.Sheet = VfxSheet.WispFaint;
+            dust.Position = at + Vector3.Up * 0.5f;
+            dust.Velocity = Vector3.Up * 1.2f;
+            dust.Drag = 1.5f;
+            dust.Age = -delay;
+            dust.Life = 1.1f;
+            dust.StartSize = 0.8f;
+            dust.EndSize = 2.6f;
+            dust.Spin = random.NextSingle();
+            dust.FadeOut = 0.8f;
+            dust.Color = DustColor;
+            player.Add(dust);
         }
 
         public void Clear()
@@ -157,17 +181,12 @@ namespace RTSWorld.View
         private void DrawImpact(ShotEffect shot)
         {
             float life = (shot.Age - shot.TravelTime) / ImpactTime;
-            if (life < 0.0f)
+            if (life < 0.0f || !shot.IsHit)
             {
                 return;
             }
-            Color color = DustColor;
-            float size = 1.4f * (0.4f + 0.6f * life);
-            if (shot.IsHit)
-            {
-                color = BloodColor;
-                size = 0.9f * (0.5f + 0.5f * life);
-            }
+            Color color = BloodColor;
+            float size = 0.9f * (0.5f + 0.5f * life);
             color.A *= 1.0f - life;
             Vector3 position = shot.End + Vector3.Up * life * 0.4f;
             impacts.Add(new Transform3D(Basis.FromScale(Vector3.One * size), position), color, new Color(shot.Spin, 0.0f, 0.0f, 0.0f));

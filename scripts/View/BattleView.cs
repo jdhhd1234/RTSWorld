@@ -7,17 +7,24 @@ namespace RTSWorld.View
     public sealed partial class BattleView : Node3D
     {
         private const int BlastFields = 5;
-        private const float DustSpacing = 9.0f;
 
         private readonly CrowdView crowd = new CrowdView();
         private readonly VehicleView vehicles = new VehicleView();
         private readonly GunfireView gunfire = new GunfireView();
         private readonly BlastView blasts = new BlastView();
+        private readonly SmokeView smokes = new SmokeView();
+        private readonly VfxPlayer player = new VfxPlayer();
         private readonly CorpseView corpses = new CorpseView();
         private readonly BattleSound sound = new BattleSound();
+        private CollapseView collapses;
         private BattleSimulation battle;
 
         public MarkerView Markers { get; } = new MarkerView();
+
+        public VfxPlayer Effects
+        {
+            get { return player; }
+        }
 
         public float[][] Clips
         {
@@ -26,14 +33,17 @@ namespace RTSWorld.View
 
         public void Setup(ModelLibrary library)
         {
-            foreach (Node3D child in new Node3D[] { crowd, vehicles, gunfire, blasts, corpses, sound, Markers })
+            foreach (Node3D child in new Node3D[] { crowd, vehicles, gunfire, blasts, smokes, player, corpses, sound, Markers })
             {
                 AddChild(child);
             }
             crowd.Setup(library);
             vehicles.Setup(library);
-            gunfire.Setup();
-            blasts.Setup();
+            player.Setup();
+            gunfire.Setup(player);
+            blasts.Setup(player);
+            smokes.Setup(player);
+            collapses = new CollapseView(player, blasts);
             corpses.Setup(library);
             sound.Setup();
             Markers.Setup();
@@ -49,6 +59,8 @@ namespace RTSWorld.View
         public void ShiftOrigin(Vector3 offset)
         {
             corpses.Shift(offset);
+            blasts.Shift(offset);
+            player.Shift(offset);
             gunfire.Clear();
         }
 
@@ -63,6 +75,8 @@ namespace RTSWorld.View
             crowd.Refresh(battle.Ground.Crowd, camera, screenHeight, Position, delta);
             vehicles.Refresh(battle.Vehicles);
             gunfire.Refresh(delta);
+            smokes.Refresh(battle.Smokes.Grenades, battle.Smokes.Landed);
+            player.Refresh(-camera.GlobalBasis.Z, delta);
             sound.Refresh(delta);
             Markers.Refresh(battle.Fighters, camera.EyeDistance, delta);
         }
@@ -73,15 +87,7 @@ namespace RTSWorld.View
             {
                 RuinData site = battle.Ruins.Sites[id];
                 Vector3 center = battle.Ruins.GetFieldPosition(site, battle.Ground.Frame);
-                Basis facing = new Basis(Vector3.Up, site.Heading);
-                for (float x = DustSpacing * 0.5f; x < site.Bounds.Size.X; x += DustSpacing)
-                {
-                    for (float z = DustSpacing * 0.5f; z < site.Bounds.Size.Z; z += DustSpacing)
-                    {
-                        Vector3 corner = site.Bounds.Position + new Vector3(x, 0.0f, z);
-                        blasts.Dust(center + facing * corner + Vector3.Up, site.Bounds.Size.Y);
-                    }
-                }
+                collapses.Show(center, new Basis(Vector3.Up, site.Heading), site.Bounds);
                 sound.Play(SoundKind.Collapse, center);
             }
         }

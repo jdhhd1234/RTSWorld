@@ -19,5 +19,7 @@ namespace RTSWorld.Battle
         public bool HasOrder;
         public float GoalX;
         public float GoalZ;
+
+        public float SmokeWait; // 연막탄을 다시 던질 수 있을 때까지(초)
     }
 }

@@ -20,6 +20,7 @@ void SquadCombat::update(CrowdData& crowd, const GroupData& groups, bool hasAmmo
     report.blastEvents.clear();
     report.vehicleDamage.assign(vehicles.size(), 0.0f);
     report.vehicleBlast.assign(vehicles.size(), 0.0f);
+    scratch.smoke.age(delta);
     senses.sense(crowd, scratch);
     vehicleSenses.sense(crowd, vehicles, scratch);
     horde.age(crowd, scratch, delta);
@@ -37,6 +38,16 @@ void SquadCombat::update(CrowdData& crowd, const GroupData& groups, bool hasAmmo
 void SquadCombat::addStrike(const Strike& strike)
 {
     strikes.push_back(strike);
+}
+
+void SquadCombat::addSmoke(const SmokeCloud& cloud)
+{
+    scratch.smoke.add(cloud);
+}
+
+bool SquadCombat::isHidden(float fromX, float fromZ, float toX, float toZ) const
+{
+    return scratch.smoke.hides(fromX, fromZ, toX, toZ);
 }
 
 void SquadCombat::setVehicles(const std::vector<NavObstacle>& list)

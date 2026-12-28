@@ -16,6 +16,7 @@ constexpr int MAX_TILE_ZOOM = 14;
 constexpr int BLOCK_CELLS = 256;
 constexpr std::uint8_t BLOCK_TREES = 1; // 개간지: 나무만 없다
 constexpr std::uint8_t BLOCK_ALL = 2;   // 도로, 건물, 물, 기지: 아무것도 없다
+constexpr std::uint8_t BLOCK_WOODS = 4; // 막힌 칸이 아니라 숲 바닥이라는 표시
 
 // 세계 좌표(미터, Web Mercator). x는 동쪽, z는 남쪽이 +이다.
 struct WorldPoint
@@ -151,6 +152,15 @@ struct BuildingSpot
     std::uint8_t model = 0;
 };
 
+// 바위 능선 하나.
+struct RockSpot
+{
+    TilePoint center;
+    float heading = 0.0f;
+    float scale = 1.0f;
+    int kind = 0;
+};
+
 // 모델로 그리지 않는 건물의 벽 한 면.
 struct TileWall
 {
@@ -173,6 +183,7 @@ struct TileContent
     std::vector<TilePoint> trees;
     std::vector<std::uint8_t> blocked; // 가장 자세한 타일에만 있다
     std::vector<BuildingSpot> buildingSpots;
+    std::vector<RockSpot> rocks;
     // 아래 셋은 가장 자세한 타일에만 있고, 전장을 만들 때(GroundSurvey)만 쓴다.
     std::vector<TileWall> walls;
     std::vector<TileRoad> roads;
@@ -200,5 +211,6 @@ struct TileRecord
     std::vector<TilePoint> trees;
     std::vector<std::uint8_t> blocked; // 가장 자세한 타일에만 있다
     std::vector<BuildingSpot> buildings;
+    std::vector<RockSpot> rocks;
     std::vector<PlaceLabel> places;
 };

@@ -18,6 +18,9 @@ public:
 
     // 다음 update에서 적용할 피해를 넣는다.
     void addStrike(const Strike& strike);
+    void addSmoke(const SmokeCloud& cloud);
+    // 두 곳 사이를 연막이 가리면 true
+    bool isHidden(float fromX, float fromZ, float toX, float toZ) const;
     // 좀비가 노리는 차량의 차체. 번호는 넣은 순서다.
     void setVehicles(const std::vector<NavObstacle>& list);
 

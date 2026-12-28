@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using RTSWorld.View;
 using RTSWorld.World;
 
 namespace RTSWorld.Tests
@@ -18,6 +19,7 @@ namespace RTSWorld.Tests
         private GodotObject clearedMap;
         private int failures;
         private int frames;
+        private NatureView nature;
 
         public override void _Ready()
         {
@@ -36,9 +38,38 @@ namespace RTSWorld.Tests
             clearedMap.Call("set_clear_zones", new double[] { map.Call("to_world_x", -97.728).AsDouble(), map.Call("to_world_z", 31.117).AsDouble(), 5000.0 });
             AddBuildingTargets(map);
             AddBuildingTargets(clearedMap);
+            nature = new NatureView();
+            AddChild(nature);
+            nature.Setup(map, new ModelLibrary());
             LookAtKilleen(clearedMap);
             LookAtKilleen(map);
             TestCamps();
+            TestRocks();
+        }
+
+        private void TestRocks()
+        {
+            // 화면에 나오는 능선이 전장의 장애물로도 나와야 하므로 언제 읽어도 같은 자리여야 한다.
+            const int Steps = 4;
+            const double Spacing = 1000.0;
+            int count = 0;
+            bool isSame = true;
+            bool isKnown = true;
+            for (int i = 0; i < Steps * Steps; i++)
+            {
+                double x = map.Call("to_world_x", -97.80).AsDouble() + i % Steps * Spacing;
+                double z = map.Call("to_world_z", 31.25).AsDouble() + i / Steps * Spacing;
+                float[] first = map.Call("survey_ground", x, z).AsGodotDictionary()["rocks"].AsFloat32Array();
+                float[] second = clearedMap.Call("survey_ground", x, z).AsGodotDictionary()["rocks"].AsFloat32Array();
+                isSame &= first.AsSpan().SequenceEqual(second);
+                for (int rock = 0; rock < first.Length; rock += 5)
+                {
+                    count++;
+                    isKnown &= (int)first[rock + 4] < nature.OutcropBounds.Count;
+                }
+            }
+            Check(count > 0 && isSame, $"바위 능선의 자리가 항상 같다 ({count}곳)");
+            Check(isKnown, "바위 능선마다 모델과 크기가 있다");
         }
 
         private void LookAtKilleen(GodotObject target)
@@ -65,6 +96,10 @@ namespace RTSWorld.Tests
             int cleared = clearedMap.Call("get_building_count").AsInt32();
             Check(buildings > 10, $"지도 건물에 맞는 모델을 고른다 ({buildings}채)");
             Check(cleared == 0, "캠프 자리에는 건물이 없다");
+            int trees = map.Call("get_tree_count").AsInt32();
+            int plants = map.Call("get_nature_count").AsInt32();
+            Check(trees > 0 && plants > trees, $"나무와 그 밖의 자연물을 놓는다 ({trees}그루, 모두 {plants}개)");
+            Check(clearedMap.Call("get_nature_count").AsInt32() == 0, "모델을 넣지 않으면 자연물도 없다");
             map.Call("close");
             clearedMap.Call("close");
             GD.Print($"self test: {failures} failure(s)");

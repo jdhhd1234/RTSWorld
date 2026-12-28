@@ -18,7 +18,7 @@ struct InstancePose
     float blend = 0.0f;
 };
 
-// MultiMesh 하나에 올릴 인스턴스를 모은다. 크기는 처음 정한 capacity로 고정이다.
+// MultiMesh 하나에 올릴 인스턴스를 모은다. 자리는 필요한 만큼만 늘리고 capacity를 넘으면 버린다.
 class InstanceBuffer
 {
 public:
@@ -32,6 +32,8 @@ private:
     godot::RID multimesh;
     godot::PackedFloat32Array data;
     int capacity = 0;
+    int reserved = 0;  // data에 잡아 둔 자리
+    int allocated = 0; // 엔진의 MultiMesh에 잡아 둔 자리
     int count = 0;
     int uploadedCount = 0;
 };

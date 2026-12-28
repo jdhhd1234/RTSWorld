@@ -40,6 +40,8 @@ namespace RTSWorld.Battle
 
         public VehicleGunner Gunner { get; } = new VehicleGunner();
 
+        public SmokeScreen Smokes { get; } = new SmokeScreen();
+
         public FighterData[] Fighters
         {
             get { return roster.Fighters; }
@@ -70,6 +72,10 @@ namespace RTSWorld.Battle
             Ground = ground;
             Gunner.Clear();
             roster.Enlist(ground.Frame, previous);
+            if (previous != null)
+            {
+                Smokes.Move(previous, ground.Frame, ground.Crowd);
+            }
             Ruins.Enter(ground);
             AddFighters(ground.Crowd);
         }
@@ -81,6 +87,7 @@ namespace RTSWorld.Battle
             Gunner.PlaceBodies(crowd, Vehicles);
             crowd.Call("update", delta);
             Ruins.Advance(Ground, delta);
+            Smokes.Advance(crowd, Fighters, delta);
             stepWait += delta;
             while (stepWait >= StepTime)
             {

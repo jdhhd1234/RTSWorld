@@ -111,7 +111,8 @@ int SoldierBrain::nearestZombie(const CrowdData& crowd, CombatScratch& scratch, 
             continue;
         }
         const float distanceSq = dx * dx + dz * dz;
-        if (distanceSq < bestSq && crowd.agent.hp[j] > 0.0f)
+        if (distanceSq < bestSq && crowd.agent.hp[j] > 0.0f
+            && !scratch.smoke.hides(crowd.x[soldier], crowd.z[soldier], crowd.x[j], crowd.z[j]))
         {
             bestSq = distanceSq;
             best = j;

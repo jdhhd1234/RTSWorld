@@ -14,6 +14,7 @@
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
 
 #include <unordered_map>
 
@@ -34,13 +35,15 @@ public:
     void setGroundParameter(const godot::StringName& name, const godot::Variant& value);
     // 캠프가 들어설 원. 원마다 x, z(세계 좌표), 반지름(미터) 세 값이다. 첫 update 전에 부른다.
     void setClearZones(const godot::PackedFloat64Array& values);
-    void setNatureTarget(int kind, const godot::RID& multimesh, int capacity);
+    // group은 NatureGroup. multimeshes는 자세한 것부터이고 sizing은 모델의 크기(미터), 배율, 첫 메시를 쓰는 최소 픽셀이다.
+    void addNatureModel(int group, const godot::TypedArray<godot::RID>& multimeshes, const godot::PackedInt32Array& capacities, const godot::Vector4& sizing);
     void setBuildingTarget(int model, const godot::RID& multimesh, int capacity);
     // 무너진 건물. 번호는 surveyGround의 buildings에 있다.
     void hideBuilding(int tileX, int tileY, int index);
     // 세계 좌표를 가운데로 한 전장(map_area.hpp)의 장애물. 지도 파일을 읽으므로 다른 스레드에서 불러도 된다.
     // water: x, z, 폭, 깊이 / walls: x, z, 길이, 방향, 높이
     // buildings: x, z, 방향, 배율 x, y, z, 모델, 타일 x, y, 번호
+    // rocks: x, z, 방향, 배율, 종류
     godot::Dictionary surveyGround(double centerX, double centerZ);
 
     double toWorldX(double longitude) const;

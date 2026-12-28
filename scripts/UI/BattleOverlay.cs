@@ -60,7 +60,7 @@ namespace RTSWorld.UI
             {
                 return;
             }
-            const string Help = "좌클릭·드래그: 병사 선택 (Shift 추가)   우클릭: 이동·공격   F: 커서에 포격 요청";
+            const string Help = "좌클릭·드래그: 병사 선택 (Shift 추가)   우클릭: 이동·공격   F: 커서에 포격 요청   G: 연막탄";
             DrawRect(new Rect2(12.0f, 96.0f, 560.0f, 52.0f), PanelColor);
             DrawString(font, new Vector2(24.0f, 117.0f), status, HorizontalAlignment.Left, -1.0f, 14, TextColor);
             DrawString(font, new Vector2(24.0f, 138.0f), Help, HorizontalAlignment.Left, -1.0f, 12, TextColor);

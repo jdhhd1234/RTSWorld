@@ -4,29 +4,38 @@
 #include <cmath>
 
 constexpr float TREE_FADE_START = 0.75f; // 이 비율부터 나무를 줄여 갑자기 사라지지 않게 한다
-constexpr double TREE_HEIGHT = 9.5;
-constexpr double NEAR_TREE_PIXELS = 110.0;
-constexpr double MIDDLE_TREE_PIXELS = 26.0;
-constexpr float ISLAND_TREE_SCALE = 1.9f;
-constexpr int GRASS_CELLS = 1024;        // 타일 한 변을 나눈 수. 한 칸이 2미터쯤 된다
-constexpr int STONE_CELLS = 160;         // 한 칸이 13미터쯤 된다
-constexpr float GRASS_MIN_PIXELS = 11.0f; // 1미터가 이보다 작게 보이면 그리지 않는다
-constexpr float STONE_MIN_PIXELS = 2.4f;
-constexpr int GRASS_PATCH = 6;           // 풀밭의 짙고 옅은 얼룩 크기(칸)
-constexpr float STONE_CHANCE = 0.09f;
-constexpr float SHRUB_CHANCE = 0.14f;
+constexpr double TREE_MARGIN = 26.0;     // 화면 밖에 밑동이 있어도 우듬지나 그림자는 보인다
+constexpr double ROCK_MARGIN = 50.0;
+// 1미터가 이만큼의 픽셀보다 크게 보이면 솎지 않고 모두 메시로 그린다.
+// 축척 막대가 20 m로 표시되는 가장 먼 화면(초점에서 4.4픽셀)의 위쪽 모서리가 2.1픽셀이다.
+constexpr float FULL_DETAIL = 2.0f;
+constexpr float LOD_STEP = 0.3f;         // 다음 메시로 넘어가는 크기의 비율
+constexpr float MIN_PIXELS = 2.5f;       // FULL_DETAIL보다 먼 곳에서 이보다 작으면 그리지 않는다
+constexpr int COVER_CELLS = 1024;        // 타일 한 변을 나눈 수. 한 칸이 2미터쯤 된다
+constexpr int OBJECT_CELLS = 340;        // 한 칸이 6미터쯤 된다
+constexpr float COVER_MIN_PIXELS = 1.5f; // 1미터가 이보다 작게 보이면 그리지 않는다
+constexpr float OBJECT_MIN_PIXELS = 1.2f;
+constexpr double CONIFER_REGION = 14.0;  // 침엽수림과 활엽수림이 바뀌는 크기. 타일 하나를 이만큼 나눈다
+constexpr double COVER_PATCH = 7.0;      // 풀밭의 짙고 옅은 얼룩 크기(칸)
+constexpr double OBJECT_PATCH = 8.0;
 constexpr float TURN = 6.2831853f;
 
-void NatureDrawer::setTarget(int kind, const godot::RID& multimesh, int capacity)
+void NatureDrawer::addModel(int group, const NatureModel& model)
 {
-    buffers[kind].setTarget(multimesh, capacity);
+    groups[group].push_back(model);
 }
 
 void NatureDrawer::begin()
 {
-    for (InstanceBuffer& buffer : buffers)
+    for (std::vector<NatureModel>& models : groups)
     {
-        buffer.clear();
+        for (NatureModel& model : models)
+        {
+            for (InstanceBuffer& buffer : model.lods)
+            {
+                buffer.clear();
+            }
+        }
     }
 }
 
@@ -37,52 +46,91 @@ void NatureDrawer::addTile(const TileRecord& record, const GroundView& view, dou
     {
         addTrees(record, rect, view, treeDistance);
     }
+    addRocks(record, rect, view);
     if (!record.blocked.empty())
     {
-        addScatter(record, rect, view, GRASS_CELLS, GRASS_MIN_PIXELS, true);
-        addScatter(record, rect, view, STONE_CELLS, STONE_MIN_PIXELS, false);
+        addScatter(record, rect, view, COVER_CELLS, COVER_MIN_PIXELS, true);
+        addScatter(record, rect, view, OBJECT_CELLS, OBJECT_MIN_PIXELS, false);
     }
 }
 
 void NatureDrawer::finish()
 {
-    for (InstanceBuffer& buffer : buffers)
+    for (std::vector<NatureModel>& models : groups)
     {
-        buffer.upload();
+        for (NatureModel& model : models)
+        {
+            for (InstanceBuffer& buffer : model.lods)
+            {
+                buffer.upload();
+            }
+        }
     }
+}
+
+int NatureDrawer::countIn(int group) const
+{
+    int count = 0;
+    for (const NatureModel& model : groups[group])
+    {
+        for (const InstanceBuffer& buffer : model.lods)
+        {
+            count += buffer.getCount();
+        }
+    }
+    return count;
 }
 
 int NatureDrawer::getTreeCount() const
 {
-    int count = 0;
-    for (int kind = 0; kind < static_cast<int>(NatureKind::Grass); ++kind)
-    {
-        count += buffers[kind].getCount();
-    }
-    return count;
+    return countIn(static_cast<int>(NatureGroup::Conifer)) + countIn(static_cast<int>(NatureGroup::Broadleaf));
 }
 
 int NatureDrawer::getCount() const
 {
     int count = 0;
-    for (const InstanceBuffer& buffer : buffers)
+    for (int group = 0; group < NATURE_GROUP_COUNT; ++group)
     {
-        count += buffer.getCount();
+        count += countIn(group);
     }
     return count;
 }
 
-void NatureDrawer::add(NatureKind kind, const InstancePose& pose)
+void NatureDrawer::add(NatureGroup group, float choice, double pixelsPerMeter, InstancePose pose)
 {
-    buffers[static_cast<int>(kind)].add(pose);
+    std::vector<NatureModel>& models = groups[static_cast<int>(group)];
+    if (!models.empty())
+    {
+        addTo(models[static_cast<std::size_t>(choice * static_cast<float>(models.size()))], pixelsPerMeter, pose);
+    }
 }
 
-float NatureDrawer::hash(int x, int z, int salt) const
+void NatureDrawer::addTo(NatureModel& model, double pixelsPerMeter, InstancePose& pose)
 {
-    std::uint32_t value = static_cast<std::uint32_t>(x) * 374761393u + static_cast<std::uint32_t>(z) * 668265263u + static_cast<std::uint32_t>(salt) * 2246822519u;
-    value = (value ^ (value >> 13)) * 1274126177u;
-    value ^= value >> 16;
-    return static_cast<float>(value & 0xffffu) / 65536.0f;
+    pose.scale *= model.scale;
+    const float pixels = static_cast<float>(pixelsPerMeter) * model.size * pose.scale;
+    const bool isFar = pixelsPerMeter < FULL_DETAIL;
+    if (isFar && pixels < MIN_PIXELS)
+    {
+        return;
+    }
+    std::size_t lastMesh = model.lods.size() - 1;
+    if (model.hasBoard)
+    {
+        --lastMesh;
+    }
+    std::size_t lod = 0;
+    float limit = model.nearPixels;
+    while (lod < lastMesh && pixels < limit)
+    {
+        ++lod;
+        limit *= LOD_STEP;
+    }
+    if (model.hasBoard && isFar)
+    {
+        lod = model.lods.size() - 1;
+    }
+    model.lods[lod].add(pose);
 }
 
 void NatureDrawer::addTrees(const TileRecord& record, const WorldRect& rect, const GroundView& view, double maxDistance)
@@ -91,56 +139,67 @@ void NatureDrawer::addTrees(const TileRecord& record, const WorldRect& rect, con
     const double size = rect.maxX - rect.minX;
     for (std::size_t i = 0; i < record.trees.size(); ++i)
     {
+        const TilePoint& tree = record.trees[i];
         WorldPoint point;
-        point.x = rect.minX + record.trees[i].x * size;
-        point.z = rect.minZ + record.trees[i].z * size;
+        point.x = rect.minX + tree.x * size;
+        point.z = rect.minZ + tree.z * size;
         const WorldRect place = view.rectAt(point);
         const double distance = view.distanceTo(place);
-        if (distance > maxDistance || !view.isVisible(place, 15.0))
+        if (distance > maxDistance || !view.isVisible(place, TREE_MARGIN))
         {
             continue;
         }
         const int seed = static_cast<int>(i);
-        const float random = hash(seed, record.id.x, record.id.y);
+        const float random = planner.hash(seed, record.id.x, record.id.y);
         const float fade = static_cast<float>(1.0 - distance / maxDistance) / (1.0f - TREE_FADE_START);
         InstancePose pose;
         pose.x = static_cast<float>((point.x - state.focus.x) * state.metersPerUnit);
         pose.z = static_cast<float>((point.z - state.focus.z) * state.metersPerUnit);
         pose.heading = random * TURN;
-        pose.scale = (0.8f + 0.5f * random) * std::min(fade, 1.0f);
-        const float choice = hash(seed, record.id.y, 5);
-        if (choice < 0.12f)
+        pose.scale = (0.75f + 0.5f * planner.hash(seed, record.id.y, 6)) * std::min(fade, 1.0f);
+        // 같은 종류끼리 모여 자라고 경계에서는 섞인다.
+        const float region = planner.noise((record.id.x + tree.x) * CONIFER_REGION, (record.id.y + tree.z) * CONIFER_REGION, 7);
+        NatureGroup group = NatureGroup::Broadleaf;
+        if (region + 0.3f * (random - 0.5f) > 0.42f)
         {
-            add(NatureKind::CedarElm, pose);
-            continue;
+            group = NatureGroup::Conifer;
         }
-        if (choice < 0.24f)
-        {
-            add(NatureKind::LiveOak, pose);
-            continue;
-        }
-        pose.scale *= ISLAND_TREE_SCALE;
-        const double pixels = view.pixelsPerMeter(distance) * TREE_HEIGHT;
-        NatureKind kind = NatureKind::TreeFar;
-        if (pixels > MIDDLE_TREE_PIXELS)
-        {
-            kind = NatureKind::TreeMiddle;
-        }
-        if (pixels > NEAR_TREE_PIXELS)
-        {
-            kind = NatureKind::TreeNear;
-        }
-        add(kind, pose);
+        add(group, planner.hash(seed, record.id.y, 5), view.pixelsPerMeter(distance), pose);
     }
 }
 
-void NatureDrawer::addScatter(const TileRecord& record, const WorldRect& rect, const GroundView& view, int cells, float minPixels, bool isGrass)
+void NatureDrawer::addRocks(const TileRecord& record, const WorldRect& rect, const GroundView& view)
+{
+    std::vector<NatureModel>& models = groups[static_cast<int>(NatureGroup::Outcrop)];
+    const ViewState& state = view.getState();
+    for (const RockSpot& rock : record.rocks)
+    {
+        WorldPoint point;
+        point.x = rect.minX + rock.center.x * (rect.maxX - rect.minX);
+        point.z = rect.minZ + rock.center.z * (rect.maxZ - rect.minZ);
+        const WorldRect place = view.rectAt(point);
+        if (rock.kind >= static_cast<int>(models.size()) || !view.isVisible(place, ROCK_MARGIN))
+        {
+            continue;
+        }
+        InstancePose pose;
+        pose.x = static_cast<float>((point.x - state.focus.x) * state.metersPerUnit);
+        pose.z = static_cast<float>((point.z - state.focus.z) * state.metersPerUnit);
+        pose.heading = rock.heading;
+        pose.scale = rock.scale;
+        addTo(models[rock.kind], view.pixelsPerMeter(view.distanceTo(place)), pose);
+    }
+}
+
+void NatureDrawer::addScatter(const TileRecord& record, const WorldRect& rect, const GroundView& view, int cells, float minPixels, bool isCover)
 {
     const double maxDistance = view.pixelsPerMeter(1.0) / minPixels;
     if (view.distanceTo(rect) > maxDistance)
     {
         return;
     }
+    const double fullDistance = view.pixelsPerMeter(1.0) / FULL_DETAIL;
+    const double fadeRange = (maxDistance - fullDistance) * 0.3;
     // 화면에 보이면서 충분히 가까운 칸만 돈다.
     const ViewState& state = view.getState();
     const WorldRect seen = view.visibleBounds();
@@ -150,68 +209,103 @@ void NatureDrawer::addScatter(const TileRecord& record, const WorldRect& rect, c
     const int lastColumn = std::min(cells - 1, static_cast<int>((std::min(seen.maxX, state.focus.x + reach) - rect.minX) / cellSize));
     const int firstRow = std::max(0, static_cast<int>((std::max(seen.minZ, state.focus.z - reach) - rect.minZ) / cellSize));
     const int lastRow = std::min(cells - 1, static_cast<int>((std::min(seen.maxZ, state.focus.z + reach) - rect.minZ) / cellSize));
-    GridCell cell;
-    for (cell.row = firstRow; cell.row <= lastRow; ++cell.row)
+    for (int row = firstRow; row <= lastRow; ++row)
     {
-        for (cell.column = firstColumn; cell.column <= lastColumn; ++cell.column)
+        for (int column = firstColumn; column <= lastColumn; ++column)
         {
-            const int blockRow = cell.row * BLOCK_CELLS / cells;
-            const int blockColumn = cell.column * BLOCK_CELLS / cells;
-            if ((record.blocked[blockRow * BLOCK_CELLS + blockColumn] & BLOCK_ALL) != 0)
+            const std::uint8_t mask = record.blocked[(row * BLOCK_CELLS / cells) * BLOCK_CELLS + column * BLOCK_CELLS / cells];
+            if ((mask & BLOCK_ALL) != 0)
+            {
+                continue;
+            }
+            // 난수와 얼룩이 타일 경계에서 끊기지 않게 세계 전체의 칸 번호를 쓴다.
+            GridCell cell;
+            cell.column = record.id.x * cells + column;
+            cell.row = record.id.y * cells + row;
+            NatureGroup group = NatureGroup::Grass;
+            bool isUsed = false;
+            if (isCover)
+            {
+                isUsed = chooseCover(cell, (mask & BLOCK_WOODS) != 0, group);
+            }
+            else
+            {
+                isUsed = chooseObject(cell, mask, group);
+            }
+            if (!isUsed)
             {
                 continue;
             }
             WorldPoint point;
-            point.x = rect.minX + (cell.column + hash(cell.column, cell.row, 1)) * cellSize;
-            point.z = rect.minZ + (cell.row + hash(cell.column, cell.row, 2)) * cellSize;
+            point.x = rect.minX + (column + planner.hash(cell.column, cell.row, 1)) * cellSize;
+            point.z = rect.minZ + (row + planner.hash(cell.column, cell.row, 2)) * cellSize;
             const WorldRect place = view.rectAt(point);
             const double distance = view.distanceTo(place);
-            if (distance > maxDistance || !view.isVisible(place, 2.0))
+            // 사라지는 거리를 하나씩 다르게 해 끝이 원호로 끊기지 않고 점점 드물어지게 한다.
+            const double limit = maxDistance - (maxDistance - fullDistance) * 0.7 * planner.hash(cell.column, cell.row, 12);
+            if (distance > limit || !view.isVisible(place, 3.0))
             {
                 continue;
             }
-            const float fade = std::min(1.0f, static_cast<float>(1.0 - distance / maxDistance) * 5.0f);
+            const float fade = std::min(1.0f, static_cast<float>((limit - distance) / fadeRange));
             InstancePose pose;
             pose.x = static_cast<float>((point.x - state.focus.x) * state.metersPerUnit);
             pose.z = static_cast<float>((point.z - state.focus.z) * state.metersPerUnit);
-            pose.heading = hash(cell.column, cell.row, 3) * TURN;
-            if (isGrass)
-            {
-                placeGrass(record.id, cell, fade, pose);
-            }
-            else
-            {
-                placeStone(record.id, cell, fade, pose);
-            }
+            pose.heading = planner.hash(cell.column, cell.row, 3) * TURN;
+            pose.scale = (0.7f + 0.6f * planner.hash(cell.column, cell.row, 4)) * fade;
+            add(group, planner.hash(cell.column, cell.row, 5), view.pixelsPerMeter(distance), pose);
         }
     }
 }
 
-void NatureDrawer::placeGrass(const TileId& tile, const GridCell& cell, float fade, InstancePose& pose)
+bool NatureDrawer::chooseCover(const GridCell& cell, bool isWoods, NatureGroup& group) const
 {
-    const float density = hash(cell.column / GRASS_PATCH + tile.x, cell.row / GRASS_PATCH + tile.y, 4);
-    if (hash(cell.column, cell.row, 5) > density * 0.9f)
+    const float density = planner.noise(cell.column / COVER_PATCH, cell.row / COVER_PATCH, 8);
+    const float choice = planner.hash(cell.column, cell.row, 9);
+    if (!isWoods)
     {
-        return;
+        group = NatureGroup::Grass;
+        return choice < density * density * 1.3f;
     }
-    pose.scale = (0.7f + 0.6f * hash(cell.column, cell.row, 6)) * fade;
-    add(NatureKind::Grass, pose);
+    if (choice < 0.28f * density)
+    {
+        group = NatureGroup::Fern;
+        return true;
+    }
+    if (choice < 0.34f * density)
+    {
+        group = NatureGroup::Moss;
+        return true;
+    }
+    group = NatureGroup::Grass;
+    return choice > 0.78f;
 }
 
-void NatureDrawer::placeStone(const TileId& tile, const GridCell& cell, float fade, InstancePose& pose)
+bool NatureDrawer::chooseObject(const GridCell& cell, std::uint8_t mask, NatureGroup& group) const
 {
-    const float choice = hash(cell.column + tile.x, cell.row + tile.y, 7);
-    const float random = hash(cell.column, cell.row, 8);
-    if (choice < STONE_CHANCE)
+    // 얼룩이 짙은 곳에 몰아 놓아 고르게 뿌린 티가 나지 않게 한다.
+    const float density = 0.35f + 1.3f * planner.noise(cell.column / OBJECT_PATCH, cell.row / OBJECT_PATCH, 10);
+    float choice = planner.hash(cell.column, cell.row, 11) / density;
+    // 묶음마다 칸을 차지할 확률: 덤불, 묘목, 자갈, 바위, 통나무, 뿌리와 그루터기, 잔가지
+    std::array<float, 7> chances = { 0.110f, 0.020f, 0.035f, 0.016f, 0.003f, 0.003f, 0.004f };
+    if ((mask & BLOCK_WOODS) != 0)
     {
-        pose.scale = (0.4f + 0.9f * random * random) * fade;
-        const int variant = static_cast<int>(choice / STONE_CHANCE * 3.0f);
-        add(static_cast<NatureKind>(static_cast<int>(NatureKind::RockA) + variant), pose);
-        return;
+        chances = { 0.110f, 0.120f, 0.015f, 0.025f, 0.030f, 0.045f, 0.050f };
     }
-    if (choice < STONE_CHANCE + SHRUB_CHANCE)
+    else if ((mask & BLOCK_TREES) != 0)
     {
-        pose.scale = (0.7f + 0.6f * random) * fade;
-        add(NatureKind::Shrub, pose);
+        chances = { 0.040f, 0.004f, 0.006f, 0.002f, 0.0f, 0.001f, 0.0f };
     }
+    constexpr std::array<NatureGroup, 7> ORDER = { NatureGroup::Shrub, NatureGroup::Sapling, NatureGroup::Stone, NatureGroup::Boulder,
+        NatureGroup::Log, NatureGroup::Root, NatureGroup::Litter };
+    for (std::size_t i = 0; i < chances.size(); ++i)
+    {
+        if (choice < chances[i])
+        {
+            group = ORDER[i];
+            return true;
+        }
+        choice -= chances[i];
+    }
+    return false;
 }

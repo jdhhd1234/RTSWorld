@@ -258,6 +258,17 @@ void CrowdSystem::addStrike(const godot::Vector3& from, const godot::Vector3& at
     combat.addStrike(Strike{ from.x, from.z, at.x, at.z, radius, damage, loud, hostile });
 }
 
+void CrowdSystem::addSmoke(const godot::Vector3& at, float radius, float seconds)
+{
+    ERR_FAIL_COND(radius <= 0.0f || seconds <= 0.0f);
+    combat.addSmoke(SmokeCloud{ at.x, at.z, radius, seconds });
+}
+
+bool CrowdSystem::isHidden(const godot::Vector3& from, const godot::Vector3& to) const
+{
+    return combat.isHidden(from.x, from.z, to.x, to.z);
+}
+
 godot::PackedVector2Array CrowdSystem::getKindNear(int kind, const godot::Vector3& center, float radius) const
 {
     godot::PackedVector2Array found;
@@ -280,7 +291,8 @@ godot::PackedVector2Array CrowdSystem::getZombiesNear(const godot::Vector3& cent
     {
         const float dx = crowd.x[i] - center.x;
         const float dz = crowd.z[i] - center.z;
-        if (KIND_IS_ZOMBIE[crowd.kind[i]] && crowd.agent.hp[i] > 0.0f && dx * dx + dz * dz <= radius * radius)
+        if (KIND_IS_ZOMBIE[crowd.kind[i]] && crowd.agent.hp[i] > 0.0f && dx * dx + dz * dz <= radius * radius
+            && !combat.isHidden(center.x, center.z, crowd.x[i], crowd.z[i]))
         {
             found.push_back(godot::Vector2(crowd.x[i], crowd.z[i]));
         }
@@ -522,6 +534,8 @@ void CrowdSystem::_bind_methods()
     ClassDB::bind_method(D_METHOD("update_combat", "delta", "has_ammo"), &CrowdSystem::updateCombat);
     ClassDB::bind_method(D_METHOD("add_strike", "from", "at", "radius", "damage", "loud", "hostile"),
         &CrowdSystem::addStrike, DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("add_smoke", "at", "radius", "seconds"), &CrowdSystem::addSmoke);
+    ClassDB::bind_method(D_METHOD("is_hidden", "from", "to"), &CrowdSystem::isHidden);
     ClassDB::bind_method(D_METHOD("get_zombies_near", "center", "radius"), &CrowdSystem::getZombiesNear);
     ClassDB::bind_method(D_METHOD("get_kind_near", "kind", "center", "radius"), &CrowdSystem::getKindNear);
     ClassDB::bind_method(D_METHOD("find_air_targets", "from", "heading", "arc", "range"),

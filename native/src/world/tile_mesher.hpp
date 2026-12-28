@@ -3,6 +3,7 @@
 #include "building_fitter.hpp"
 #include "geo_projection.hpp"
 #include "map_style.hpp"
+#include "nature_planner.hpp"
 #include "vector_tile_reader.hpp"
 
 #include <godot_cpp/variant/packed_byte_array.hpp>
@@ -52,5 +53,6 @@ private:
     GeoProjection projection;
     MapStyle style;
     BuildingFitter fitter;
+    NaturePlanner nature;
     VectorTileReader reader;
 };

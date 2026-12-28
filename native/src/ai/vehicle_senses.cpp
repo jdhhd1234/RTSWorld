@@ -28,7 +28,7 @@ void VehicleSenses::sense(const CrowdData& crowd, const std::vector<NavObstacle>
             float nearX = 0.0f;
             float nearZ = 0.0f;
             const float distance = distanceTo(vehicles[v], crowd.x[i], crowd.z[i], nearX, nearZ);
-            if (distance < best)
+            if (distance < best && !scratch.smoke.hides(crowd.x[i], crowd.z[i], nearX, nearZ))
             {
                 best = distance;
                 scratch.vehicleTarget[i] = static_cast<int>(v);

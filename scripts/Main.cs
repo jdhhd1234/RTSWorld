@@ -18,7 +18,7 @@ namespace RTSWorld
         private GodotObject forces;
         private Shader groundShader;
         private ShaderMaterial buildingMaterial;
-        private DirectionalLight3D sun;
+        private SunView sun;
         private MapCamera camera;
         private TacticalView tactical;
         private SceneryView scenery;
@@ -104,8 +104,7 @@ namespace RTSWorld
             battle.Advance(level, (float)delta);
             tactical.Refresh(level == DetailLevel.Tactical, seconds);
             scenery.Refresh(level == DetailLevel.Tactical, camera.GlobalPosition);
-            sun.ShadowEnabled = level == DetailLevel.Tactical;
-            sun.DirectionalShadowMaxDistance = (float)Math.Min(camera.EyeDistance * 2.5, 2500.0);
+            sun.Refresh(level == DetailLevel.Tactical, camera.ViewHeight, camera.EyeDistance);
             overlay.QueueRedraw();
             RefreshHud(level);
         }
@@ -173,7 +172,9 @@ namespace RTSWorld
             battle = new BattleController();
             AddChild(battle);
             battle.Setup(map, forces, camera, units, camps, scenery, library, battleOverlay);
-            CreateLight();
+            sun = new SunView();
+            AddChild(sun);
+            sun.Setup();
             overlay.Setup(map, forces, camera, units, font);
         }
 
@@ -193,25 +194,6 @@ namespace RTSWorld
             }
             forces.Call("set_map", map);
             forces.Call("set_units", positions, echelons, branches, headings);
-        }
-
-        private void CreateLight()
-        {
-            sun = new DirectionalLight3D();
-            sun.RotationDegrees = new Vector3(-52.0f, -38.0f, 0.0f);
-            sun.LightColor = new Color(1.0f, 0.97f, 0.90f);
-            sun.LightEnergy = 0.95f;
-            AddChild(sun);
-
-            Godot.Environment environment = new Godot.Environment();
-            environment.BackgroundMode = Godot.Environment.BGMode.Color;
-            environment.BackgroundColor = new Color(0.30f, 0.45f, 0.55f);
-            environment.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-            environment.AmbientLightColor = new Color(0.80f, 0.86f, 0.95f);
-            environment.AmbientLightEnergy = 0.45f;
-            WorldEnvironment node = new WorldEnvironment();
-            node.Environment = environment;
-            AddChild(node);
         }
 
         private void JumpToLevel(Key key)

@@ -50,6 +50,31 @@ namespace RTSWorld.View
             return merged;
         }
 
+        // 파일 안의 노드 하나만 메시로 읽는다. 그 노드가 없으면 null
+        // keepsMaterial이면 잎 재질로 바꾸지 않고 파일의 재질을 그대로 둔다.
+        public Mesh LoadPart(string name, string node, bool keepsMaterial)
+        {
+            string key = $"{name}/{node}";
+            if (models.TryGetValue(key, out Mesh loaded))
+            {
+                return loaded;
+            }
+            Node root = GD.Load<PackedScene>($"{ModelRoot}{name}.glb").Instantiate();
+            ArrayMesh part = null;
+            if (root.FindChild(node, true, false) is MeshInstance3D source)
+            {
+                part = new ArrayMesh();
+                MergeMesh(part, source, root, name);
+                if (keepsMaterial)
+                {
+                    part.SurfaceSetMaterial(0, source.GetActiveMaterial(0));
+                }
+            }
+            root.Free();
+            models.Add(key, part);
+            return part;
+        }
+
         private void MergeMesh(ArrayMesh merged, MeshInstance3D source, Node root, string name)
         {
             Transform3D transform = source.Transform;
@@ -70,7 +95,7 @@ namespace RTSWorld.View
                 }
                 if (material is BaseMaterial3D leaf && leaf.Transparency != BaseMaterial3D.TransparencyEnum.Disabled)
                 {
-                    material = CreateFoliageMaterial(leaf.AlbedoTexture);
+                    material = CreateFoliageMaterial(leaf);
                 }
                 SurfaceTool tool = new SurfaceTool();
                 tool.AppendFrom(source.Mesh, surface, transform);
@@ -79,12 +104,11 @@ namespace RTSWorld.View
             }
         }
 
-        private ShaderMaterial CreateFoliageMaterial(Texture2D texture)
+        private ShaderMaterial CreateFoliageMaterial(BaseMaterial3D leaf)
         {
             ShaderMaterial foliage = new ShaderMaterial();
             foliage.Shader = GD.Load<Shader>("res://shaders/foliage.gdshader");
-            foliage.SetShaderParameter("albedo_texture", texture);
-            foliage.SetShaderParameter("tint", new Vector3(1.0f, 1.45f, 1.5f));
+            foliage.SetShaderParameter("albedo_texture", leaf.AlbedoTexture);
             return foliage;
         }
 

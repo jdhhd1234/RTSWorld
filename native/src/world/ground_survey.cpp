@@ -38,6 +38,7 @@ GroundPlan GroundSurvey::survey(TileLoader& loader, const WorldPoint& center) co
             const WorldRect rect = projection.tileRect(tile);
             addWalls(plan, content, rect, center, metersPerUnit);
             addBuildings(plan, content, tile, rect, center, metersPerUnit);
+            addRocks(plan, content, rect, center, metersPerUnit);
             for (const TileRoad& road : content.roads)
             {
                 paintRoad(grid, toField(road.points, rect, center, metersPerUnit), road.width);
@@ -108,6 +109,18 @@ void GroundSurvey::addBuildings(GroundPlan& plan, const TileContent& content, co
             plan.buildings.insert(plan.buildings.end(),
                 { at.x, at.z, spot.heading, spot.scaleX, spot.scaleY, spot.scaleZ, static_cast<float>(spot.model),
                     static_cast<float>(tile.x), static_cast<float>(tile.y), static_cast<float>(i) });
+        }
+    }
+}
+
+void GroundSurvey::addRocks(GroundPlan& plan, const TileContent& content, const WorldRect& rect, const WorldPoint& center, double metersPerUnit) const
+{
+    for (const RockSpot& rock : content.rocks)
+    {
+        const MapPoint at = toField(rock.center, rect, center, metersPerUnit);
+        if (isInField(at))
+        {
+            plan.rocks.insert(plan.rocks.end(), { at.x, at.z, rock.heading, rock.scale, static_cast<float>(rock.kind) });
         }
     }
 }

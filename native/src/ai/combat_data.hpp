@@ -1,5 +1,6 @@
 #pragma once
 
+#include "smoke_field.hpp"
 #include "spatial_grid.hpp"
 
 #include <cstdint>
@@ -10,6 +11,7 @@ struct CombatScratch
 {
     SpatialGrid preyGrid; // 좀비가 노리는 사람: 병사와 민간인
     SpatialGrid zombieGrid;
+    SmokeField smoke;
     std::vector<std::uint8_t> isSoldier;
     std::vector<std::uint8_t> isPrey;
     std::vector<std::uint8_t> isZombie;

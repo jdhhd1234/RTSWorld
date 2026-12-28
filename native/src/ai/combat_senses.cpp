@@ -68,7 +68,7 @@ void CombatSenses::findThreats(const CrowdData& crowd, CombatScratch& scratch)
             const float dx = crowd.x[j] - crowd.x[i];
             const float dz = crowd.z[j] - crowd.z[i];
             const float distanceSq = dx * dx + dz * dz;
-            if (distanceSq < bestSq)
+            if (distanceSq < bestSq && !scratch.smoke.hides(crowd.x[i], crowd.z[i], crowd.x[j], crowd.z[j]))
             {
                 bestSq = distanceSq;
                 best = j;

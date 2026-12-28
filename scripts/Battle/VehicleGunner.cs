@@ -156,6 +156,19 @@ namespace RTSWorld.Battle
             return true;
         }
 
+        // 포탄 하나를 바로 떨어뜨린다.
+        public void Drop(Vector3 at, float radius, float damage)
+        {
+            ShellData shell = new ShellData();
+            shell.FromX = at.X;
+            shell.FromZ = at.Z;
+            shell.X = at.X;
+            shell.Z = at.Z;
+            shell.Radius = radius;
+            shell.Damage = damage;
+            shells.Add(shell);
+        }
+
         private void FireAtNearest(GodotObject crowd, ref VehicleData vehicle)
         {
             int kind = (int)vehicle.Kind;

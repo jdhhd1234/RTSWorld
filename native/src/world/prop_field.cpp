@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-constexpr double MIN_PIXELS = 2.5;
+constexpr double MIN_PIXELS = 1.0; // 축척 막대가 20 m인 화면에서 모래주머니도 끝까지 보인다
 constexpr double SHADOW_MARGIN = 20.0;
 
 void PropField::setMap(const godot::Ref<WorldMap>& newMap)

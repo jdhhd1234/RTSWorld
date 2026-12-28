@@ -28,6 +28,7 @@ namespace RTSWorld.Battle
         private CampSites camps;
         private Aabb[] propBounds;
         private Aabb[] buildingBounds;
+        private Aabb[] rockBounds;
         private BattleSelection selection;
         private Task<BattleGround> loading;
         private float searchWait;
@@ -47,6 +48,11 @@ namespace RTSWorld.Battle
             get { return selection; }
         }
 
+        public VfxPlayer Effects
+        {
+            get { return view.Effects; }
+        }
+
         public Vector3 FieldOrigin
         {
             get { return view.Position; }
@@ -60,6 +66,7 @@ namespace RTSWorld.Battle
             units = allUnits;
             overlay = battleOverlay;
             propBounds = scenery.PropBounds;
+            rockBounds = scenery.OutcropBounds;
             camps.Templates = campBuilder.Layouts.ToArray();
             camps.Positions = campBuilder.GetPositions();
             camps.Layouts = campBuilder.GetSiteLayouts();
@@ -132,10 +139,9 @@ namespace RTSWorld.Battle
                 }
                 return true;
             }
-            if (input is InputEventKey key && key.Pressed && !key.Echo && key.PhysicalKeycode == Key.F)
+            if (input is InputEventKey key && key.Pressed && !key.Echo)
             {
-                CallFire(GetViewport().GetMousePosition());
-                return true;
+                return HandleKey(key.PhysicalKeycode);
             }
             return false;
         }
@@ -156,6 +162,34 @@ namespace RTSWorld.Battle
                 return;
             }
             overlay.ShowNotice("쏠 수 있는 전차(250 m)나 곡사포(2 km)가 없습니다.");
+        }
+
+        // 고른 병사 가운데 가장 가까운 병사가 연막탄을 던진다.
+        public void ThrowSmoke(Vector2 screen)
+        {
+            Vector3 point = GetFieldPoint(screen);
+            if (Battle.Smokes.Throw(Battle.Fighters, point))
+            {
+                view.Markers.ShowGoal(point);
+                overlay.ShowNotice("연막탄 투척.");
+                return;
+            }
+            overlay.ShowNotice("45 m 안에 연막탄을 던질 수 있는 고른 병사가 없습니다.");
+        }
+
+        private bool HandleKey(Key key)
+        {
+            if (key == Key.F)
+            {
+                CallFire(GetViewport().GetMousePosition());
+                return true;
+            }
+            if (key == Key.G)
+            {
+                ThrowSmoke(GetViewport().GetMousePosition());
+                return true;
+            }
+            return false;
         }
 
         private bool HandleButton(InputEventMouseButton button)
@@ -248,7 +282,7 @@ namespace RTSWorld.Battle
         private BattleGround LoadGround(BattleFrame frame, double worldX, double worldZ)
         {
             BattleGround ground = new BattleGround(frame);
-            ground.Build(map, worldX, worldZ, camps, propBounds, buildingBounds);
+            ground.Build(map, worldX, worldZ, camps, propBounds, buildingBounds, rockBounds);
             return ground;
         }
 

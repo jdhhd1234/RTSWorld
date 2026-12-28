@@ -11,16 +11,6 @@ namespace RTSWorld.View
         private const double BuildingDistance = 1200.0;
         private const string GroundTextureRoot = "res://assets/textures/ground/";
 
-        // native/src/world/nature_drawer.hpp의 NatureKind와 순서가 같아야 한다.
-        private static readonly string[] NatureModels =
-        {
-            "island_tree_lod0", "island_tree_lod1", "island_tree_lod2", "cedar_elm", "live_oak",
-            "grass_patch", "rock_moss_a", "rock_moss_b", "rock_moss_c", "shrub"
-        };
-        private static readonly int[] NatureCapacities =
-            { 600, 4000, 12000, 3000, 3000, 3000, 400, 400, 400, 1500 };
-        private const int GrassKind = 5;
-
         // native/src/world/building_fitter.cpp의 MODELS와 순서가 같아야 한다.
         private static readonly string[] BuildingModels =
         {
@@ -45,6 +35,7 @@ namespace RTSWorld.View
         private const int PropCapacity = 2000;
 
         private ModelLibrary library;
+        private readonly NatureView nature = new NatureView();
         private readonly InstanceFactory factory = new InstanceFactory();
         // C++ 재질은 RID만 알고 있으므로 텍스처가 지워지지 않게 붙들어 둔다.
         private readonly List<ImageTexture> groundTextures = new List<ImageTexture>();
@@ -58,6 +49,11 @@ namespace RTSWorld.View
 
         public Mesh[] BuildingMeshes { get; } = new Mesh[BuildingModels.Length];
 
+        public Aabb[] OutcropBounds
+        {
+            get { return nature.OutcropBounds.ToArray(); }
+        }
+
         public int PropCount
         {
             get { return props.Call("get_count").AsInt32(); }
@@ -69,7 +65,8 @@ namespace RTSWorld.View
             map = worldMap;
             props = propField;
             buildingMaterial = building;
-            SetupNature();
+            AddChild(nature);
+            nature.Setup(map, library);
             SetupBuildings();
             SetupProps(camps);
             SetupGround();
@@ -103,21 +100,6 @@ namespace RTSWorld.View
                 strength = 1.0f;
             }
             map.Call("set_ground_parameter", "detail_strength", strength);
-        }
-
-        private void SetupNature()
-        {
-            for (int kind = 0; kind < NatureModels.Length; kind++)
-            {
-                string name = $"nature/{NatureModels[kind]}";
-                if (!library.HasModel(name))
-                {
-                    continue;
-                }
-                Mesh mesh = library.LoadModel(name, Vector3.One);
-                MultiMesh multimesh = factory.Create(this, mesh, NatureCapacities[kind], kind != GrassKind);
-                map.Call("set_nature_target", kind, multimesh.GetRid(), NatureCapacities[kind]);
-            }
         }
 
         private void SetupBuildings()
@@ -156,9 +138,10 @@ namespace RTSWorld.View
 
         private void SetupGround()
         {
-            foreach (string name in new string[] { "grass", "dirt", "concrete", "asphalt" })
+            foreach (string file in new string[] { "grass_ground.jpg", "gravelly_sand.jpg", "rocky_terrain_02.jpg",
+                "grass_ground_normal.png", "gravelly_sand_normal.png", "rocky_terrain_02_normal.png", "concrete.png", "asphalt.png" })
             {
-                string path = $"{GroundTextureRoot}{name}.png";
+                string path = $"{GroundTextureRoot}{file}";
                 if (!ResourceLoader.Exists(path))
                 {
                     continue;
@@ -167,7 +150,7 @@ namespace RTSWorld.View
                 Image image = GD.Load<Texture2D>(path).GetImage();
                 image.GenerateMipmaps();
                 ImageTexture texture = ImageTexture.CreateFromImage(image);
-                map.Call("set_ground_parameter", $"{name}_texture", texture.GetRid());
+                map.Call("set_ground_parameter", $"{file.GetBaseName()}_texture", texture.GetRid());
                 groundTextures.Add(texture);
             }
         }

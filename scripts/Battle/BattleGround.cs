@@ -12,6 +12,8 @@ namespace RTSWorld.Battle
         private const int WaterFields = 4;
         private const int WallFields = 5;
         private const int BuildingFields = 10;
+        private const int RockFields = 5;
+        private const float RockFill = 0.85f; // 능선은 상자의 모서리까지 차지 않는다
         private const float WallThickness = 0.6f;
         private const float WaterHeight = 0.5f;
 
@@ -33,12 +35,13 @@ namespace RTSWorld.Battle
         }
 
         // 지도 파일을 읽어 오래 걸리므로 다른 스레드에서 부른다. 장면 트리는 건드리지 않는다.
-        public void Build(GodotObject map, double worldX, double worldZ, CampSites camps, Aabb[] propBounds, Aabb[] buildingBounds)
+        public void Build(GodotObject map, double worldX, double worldZ, CampSites camps, Aabb[] propBounds, Aabb[] buildingBounds, Aabb[] rockBounds)
         {
             Godot.Collections.Dictionary survey = map.Call("survey_ground", worldX, worldZ).AsGodotDictionary();
             AddWater(survey["water"].AsFloat32Array());
             AddWalls(survey["walls"].AsFloat32Array());
             AddBuildings(survey["buildings"].AsFloat32Array(), buildingBounds);
+            AddRocks(survey["rocks"].AsFloat32Array(), rockBounds);
             AddProps(camps, propBounds);
         }
 
@@ -75,6 +78,20 @@ namespace RTSWorld.Battle
                     + new Basis(Vector3.Up, building.Heading) * building.Bounds.GetCenter();
                 building.Obstacle = AddBox(center, new Vector2(building.Bounds.Size.X, building.Bounds.Size.Z), building.Heading, building.Bounds.Size.Y);
                 buildings.Add(building);
+            }
+        }
+
+        private void AddRocks(float[] values, Aabb[] bounds)
+        {
+            for (int i = 0; i < values.Length; i += RockFields)
+            {
+                int kind = (int)values[i + 4];
+                if (kind >= bounds.Length)
+                {
+                    continue; // 모델이 없어 화면에도 나오지 않는다
+                }
+                Vector3 size = bounds[kind].Size * values[i + 3];
+                AddBox(new Vector3(values[i], 0.0f, values[i + 1]), new Vector2(size.X, size.Z) * RockFill, values[i + 2], size.Y);
             }
         }
 

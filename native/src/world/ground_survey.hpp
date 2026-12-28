@@ -10,6 +10,7 @@ struct GroundPlan
     std::vector<float> water;
     std::vector<float> walls;
     std::vector<float> buildings;
+    std::vector<float> rocks;
 };
 
 // 지도 타일에서 전장의 물, 벽, 건물을 읽는다. 다리를 비우는 일은 맵 생성기의 WaterMap이 한다.
@@ -25,6 +26,7 @@ private:
     bool isInField(const MapPoint& point) const;
     void addWalls(GroundPlan& plan, const TileContent& content, const WorldRect& rect, const WorldPoint& center, double metersPerUnit) const;
     void addBuildings(GroundPlan& plan, const TileContent& content, const TileId& tile, const WorldRect& rect, const WorldPoint& center, double metersPerUnit) const;
+    void addRocks(GroundPlan& plan, const TileContent& content, const WorldRect& rect, const WorldPoint& center, double metersPerUnit) const;
     void paintRoad(MapGrid& grid, const std::vector<MapPoint>& points, float width) const;
     // 섬을 길처럼 칠해 물에서 뺀다.
     void paintIsland(MapGrid& grid, const std::vector<MapPoint>& shore) const;

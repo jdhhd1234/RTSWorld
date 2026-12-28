@@ -54,10 +54,22 @@ void WorldMap::setClearZones(const godot::PackedFloat64Array& values)
     loader.setClearZones(zones);
 }
 
-void WorldMap::setNatureTarget(int kind, const godot::RID& multimesh, int capacity)
+void WorldMap::addNatureModel(int group, const godot::TypedArray<godot::RID>& multimeshes, const godot::PackedInt32Array& capacities, const godot::Vector4& sizing)
 {
-    ERR_FAIL_INDEX(kind, NATURE_KIND_COUNT);
-    nature.setTarget(kind, multimesh, capacity);
+    ERR_FAIL_INDEX(group, NATURE_GROUP_COUNT);
+    ERR_FAIL_COND(multimeshes.is_empty() || multimeshes.size() != capacities.size());
+    NatureModel model;
+    for (std::int64_t i = 0; i < multimeshes.size(); ++i)
+    {
+        ERR_FAIL_COND(capacities[i] <= 0);
+        model.lods.emplace_back().setTarget(multimeshes[i], capacities[i]);
+    }
+    model.size = sizing.x;
+    model.scale = sizing.y;
+    model.nearPixels = sizing.z;
+    model.hasBoard = sizing.w > 0.0f;
+    ERR_FAIL_COND(model.hasBoard && model.lods.size() < 2);
+    nature.addModel(group, model);
 }
 
 void WorldMap::setBuildingTarget(int model, const godot::RID& multimesh, int capacity)
@@ -85,6 +97,7 @@ godot::Dictionary WorldMap::surveyGround(double centerX, double centerZ)
     result["water"] = toPacked(plan.water);
     result["walls"] = toPacked(plan.walls);
     result["buildings"] = toPacked(plan.buildings);
+    result["rocks"] = toPacked(plan.rocks);
     return result;
 }
 
@@ -169,6 +182,7 @@ void WorldMap::receiveTiles()
             record.trees = loaded.second.trees;
             record.blocked = loaded.second.blocked;
             record.buildings = loaded.second.buildingSpots;
+            record.rocks = loaded.second.rocks;
             record.places = loaded.second.places;
             renderer.create(record, loaded.second);
         }
@@ -321,7 +335,7 @@ void WorldMap::_bind_methods()
     ClassDB::bind_method(D_METHOD("setup", "scenario", "ground_shader", "building_material"), &WorldMap::setup);
     ClassDB::bind_method(D_METHOD("set_ground_parameter", "name", "value"), &WorldMap::setGroundParameter);
     ClassDB::bind_method(D_METHOD("set_clear_zones", "values"), &WorldMap::setClearZones);
-    ClassDB::bind_method(D_METHOD("set_nature_target", "kind", "multimesh", "capacity"), &WorldMap::setNatureTarget);
+    ClassDB::bind_method(D_METHOD("add_nature_model", "group", "multimeshes", "capacities", "sizing"), &WorldMap::addNatureModel);
     ClassDB::bind_method(D_METHOD("set_building_target", "model", "multimesh", "capacity"), &WorldMap::setBuildingTarget);
     ClassDB::bind_method(D_METHOD("hide_building", "tile_x", "tile_y", "index"), &WorldMap::hideBuilding);
     ClassDB::bind_method(D_METHOD("survey_ground", "center_x", "center_z"), &WorldMap::surveyGround);

@@ -55,10 +55,39 @@ namespace RTSWorld.Tests
             await WaitSeconds(3.0);
             await Save("battle_1_open");
 
+            await TestSmoke();
             await TestOrders();
             await TestRuins();
             await TestLosses();
             await TestMove();
+        }
+
+        // 고른 병사가 연막탄을 던지면 연막 너머가 보이지 않고, 시간이 지나면 다시 보인다.
+        private async Task TestSmoke()
+        {
+            int thrower = Array.FindIndex(Battle.Fighters, IsLivingSoldier);
+            FighterData soldier = Battle.Fighters[thrower];
+            Look(soldier.X, soldier.Z - 15.0f, 70.0);
+            await WaitSeconds(0.3);
+            Vector2 aim = ToScreen(soldier.X, soldier.Z - 25.0f);
+            main.Battle.ThrowSmoke(aim);
+            Check(Battle.Smokes.Grenades.Count == 0, "고른 병사가 없으면 연막탄을 던지지 않는다");
+            Battle.Fighters[thrower].IsSelected = true;
+            main.Battle.ThrowSmoke(aim);
+            Vector3 from = new Vector3(soldier.X, 0.0f, soldier.Z);
+            Vector3 beyond = from + Vector3.Forward * 50.0f;
+            Check(!Battle.Ground.Crowd.Call("is_hidden", from, beyond).AsBool(), "연막탄이 떨어지기 전에는 보인다");
+            await WaitSeconds(SmokeScreen.FlightTime + 4.0);
+            Check(Battle.Ground.Crowd.Call("is_hidden", from, beyond).AsBool(), "연막이 시야를 가린다");
+            Check(!Battle.Ground.Crowd.Call("is_hidden", from, from + Vector3.Back * 50.0f).AsBool(), "연막이 없는 쪽은 보인다");
+            await Save("battle_0_smoke");
+            Engine.TimeScale = TimeScale;
+            await WaitSeconds(SmokeScreen.Duration);
+            Engine.TimeScale = 1.0;
+            Check(!Battle.Ground.Crowd.Call("is_hidden", from, beyond).AsBool(), "연막이 걷히면 다시 보인다");
+            Battle.Fighters[thrower].IsSelected = false;
+            main.Camera.JumpTo(-97.72, 31.10, ViewHeight);
+            await WaitSeconds(0.5);
         }
 
         private async Task TestOrders()

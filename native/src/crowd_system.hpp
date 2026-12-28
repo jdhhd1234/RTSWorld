@@ -72,6 +72,9 @@ public:
 
     // 전투 한 단계를 진행하고 죽은 유닛을 지운다. 결과는 get_combat_*로 읽는다.
     void updateCombat(float delta, bool hasAmmo);
+    // 연막. 시선이 지나면 좀비도 병사도 차량도 서로를 보지 못한다.
+    void addSmoke(const godot::Vector3& at, float radius, float seconds);
+    bool isHidden(const godot::Vector3& from, const godot::Vector3& to) const;
     // 전차처럼 무리에 속하지 않는 무기의 피해. 다음 update_combat에서 적용한다.
     // hostile이면 병사, 생존자, 차량도 다친다.
     void addStrike(const godot::Vector3& from, const godot::Vector3& at, float radius, float damage, bool loud,
